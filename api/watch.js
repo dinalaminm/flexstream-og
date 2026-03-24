@@ -1,20 +1,8 @@
 // api/watch.js — Vercel Serverless Function
+// Firebase Admin এর বদলে REST API ব্যবহার করছি — dependency সমস্যা নেই
 
-const { initializeApp, getApps, cert } = require('firebase-admin/app');
-const { getFirestore }                  = require('firebase-admin/firestore');
-
-if (!getApps().length) {
-  initializeApp({
-    credential: cert({
-      projectId:   "test-only-12cb4",
-      clientEmail: "firebase-adminsdk-fbsvc@test-only-12cb4.iam.gserviceaccount.com",
-      privateKey:  "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC5gz/y8k9oU8t4\nB3W5DBOlPyRYEwCZL/2InESrwfhRHpKTAxrcKxVleo/m20xRup8hdbtU1ZHpVRlk\nVHG8lIFYnVIWwc0AsKyZHSRSRcSc103qkYb6KgWcktfGRcts1Oa7UeaQj7edYYUW\nixUl+hueWOfRpd8HzyMDLcXa4IE8uw4eBypPap3J6ijGU6fUahSfDkNlTUcSTuUQ\nMQJLeBl0l6v6AfHM/7ccq9EAozEEUIoKDXV1hbXsmQZE6TuUo7Luu/vqGoS9jXu9\nEsht+Xwm6rtjHQvjnkz0DoEAPXIMqWOrREYpWEdto2HB2yWFQ3vccMPeiksDUpmW\nTv9PnnRlAgMBAAECggEAETvWbcMhadt4+DhXMR7kV1JXlcAEKvb4ml+MCJm/MAgD\nTVl5PhFZjkEVy7g9LY2E+XaGteGWScMgVf/7Re3U207YIKmV2hXPnvTEWklFc92T\njTJCRAyx00MX/QEgXgakPawk23Kid+ImmzrF9u52cN4pAQKkBsVxJvsyWXxIPUQp\nvmDqqopPB0hoJ9lR3Zeby5aMPksOfO/YOzyuyuAFoJww7ESyTtsUOSskkeeXvm7u\niy2wfdsbXJHDZmJsprfscZ5+sqVnCB76Fd5JmoFGSlY6J+yJbcTSrp4wXaVnlylB\nm/+hOaPXKg9iI9k6NaAiZ7fozdx1MQwWr7yTa61EAQKBgQDowUBimUeLUhxOuYKE\nROCdkCRR1LnbI19xCQkm648Z4/Q4g6D4c6wCGZC4m1xk+cU5sj467XmBLhP9THZF\nNnATBRa+bVO/ktO85XHDHbAhfT2eOJs9i674Ug5Yx8vFAl8Ik90936R0wpf0zK5t\nCszVwDJmKecCLu6y+9Lf74cAZQKBgQDMCi0yeUNEhcRPNOaC61Gb15hzZTDGc/Dd\ng1EwZ3nixFV4otRJu35HDmFhHbFyMY67MYEYjfjq8+UFmbYZ8fzJdwuwFXhlNj8V\nCYDlqPipZ2Wh3SQIwbJSGhXQCAOgNnVBMIQm4IwwsS6BpWziPQmgiNyn00JJnir1\nK4TkvTBkAQKBgQCki3I0Aj6U3MCMWxNM5NCSM0Op4iReKlyfsY6ZyC/LUt7lURDs\ndAHnHiG0kIi6DeWDC2J5EEc0rtmM2ZBHD9wdZhyVFP7+0RMFWIObN5K7qil0gHon\nAWf5vzDLTLvek/WRP89JnaBKtwLsGgM5rUfv2McIeJkKbxlqySJkE5ayDQKBgDz/\n+d0yJasxtqvba+LOCVrnDLvLD9b0yJjg7n/jH6xs+ASV4ZOdizYhFXncT7WNHVfX\nh/nYUAemHN0cxDVjhCiS/5qIALN5kUhvy+pdJuI2eEr4+xHnHrGu/MBx9OuL/Ggd\n4hRhY2gXQIkf9Lp6dwtYf2dpIFM0BzG+7f8YlIQBAoGAP9VfMFsVH5xWFIVo6miK\nRsw5v+dwnOvuWj6WOJZmhXSpr9vUyjIpF/3rsj0XhQqgZVwiwoQ67T8+PedAiUxR\nQet4dtY5J6wALat+hBUY+31cWSMSM72GJJedcU2GsvAW8MhodEZS7oP4YeXLYjTu\nXSC+mnJIl3MYx3NnO6EGb48=\n-----END PRIVATE KEY-----\n",
-    }),
-  });
-}
-
-const db = getFirestore();
-const FLEXSTREAM_BASE = "https://flexstream.blogspot.com/";
+const FIREBASE_PROJECT = "test-only-12cb4";
+const FLEXSTREAM_BASE  = "https://flexstream.blogspot.com/";
 
 module.exports = async (req, res) => {
   const videoId = req.query.v;
@@ -24,22 +12,44 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const snap = await db.collection('videos').doc(videoId).get();
-    if (!snap.exists) return res.status(404).send(buildErrorHTML());
-    return res.status(200).send(buildVideoHTML({ id: snap.id, ...snap.data() }, videoId));
+    // Firebase Firestore REST API — no SDK needed
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/videos/${videoId}`;
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      return res.status(200).send(buildErrorHTML());
+    }
+
+    const data = await response.json();
+
+    if (!data.fields) {
+      return res.status(200).send(buildErrorHTML());
+    }
+
+    // Firestore REST API returns data in special format — parse করি
+    const video = {
+      id:           videoId,
+      title:        data.fields.title?.stringValue        || '',
+      thumbnailUrl: data.fields.thumbnailUrl?.stringValue || '',
+      category:     data.fields.category?.stringValue     || 'Video',
+      videoUrl:     data.fields.videoUrl?.stringValue     || '',
+    };
+
+    return res.status(200).send(buildVideoHTML(video));
+
   } catch (err) {
-    console.error(err);
-    return res.status(500).send(buildErrorHTML());
+    console.error('Error:', err);
+    return res.status(200).send(buildErrorHTML());
   }
 };
 
-function buildVideoHTML(video, videoId) {
+function buildVideoHTML(video) {
   const title   = escHtml(video.title        || 'FlexStream Video');
   const thumb   = escHtml(video.thumbnailUrl || '');
   const cat     = escHtml(video.category     || 'Video');
   const desc    = cat + ' — FlexStream এ দেখুন';
-  const destUrl = FLEXSTREAM_BASE.replace(/\/$/, '') + '/?v=' + encodeURIComponent(videoId);
-  const pageUrl = 'https://flexstream-og.vercel.app/watch?v=' + videoId;
+  const destUrl = FLEXSTREAM_BASE.replace(/\/$/, '') + '/?v=' + encodeURIComponent(video.id);
+  const pageUrl = 'https://flexstream-og.vercel.app/api/watch?v=' + video.id;
 
   const catColors = { Movie: '#4361ee', Anime: '#ffb400', Videos: '#e63946' };
   const color     = catColors[video.category] || '#06d6a0';
@@ -123,8 +133,10 @@ function buildErrorHTML() {
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
+<meta property="og:title" content="FlexStream">
+<meta property="og:description" content="FlexStream — Movies, Anime &amp; Videos">
 <title>ভিডিও পাওয়া যায়নি — FlexStream</title>
-<style>*{box-sizing:border-box;margin:0;padding:0}body{background:#050508;color:#f0f0f8;font-family:sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}.i{font-size:56px;margin-bottom:14px}.h{font-size:20px;font-weight:700;margin-bottom:8px}.p{font-size:13px;color:#a0a0c0;margin-bottom:24px;line-height:1.7}a{padding:12px 24px;background:#13131c;border:1px solid #28283a;color:#f0f0f8;border-radius:50px;text-decoration:none;font-weight:700;font-size:13px}</style>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{background:#050508;color:#f0f0f8;font-family:sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}.i{font-size:56px;margin-bottom:14px}.h{font-size:20px;font-weight:700;margin-bottom:8px}.p{font-size:13px;color:#a0a0c0;margin-bottom:24px;line-height:1.7}a{padding:12px 24px;background:#13131c;border:1px solid #28283a;color:#f0f0f8;border-radius:50px;text-decoration:none;font-weight:700;font-size:13px;display:inline-block}</style>
 </head>
 <body>
 <div>
@@ -138,5 +150,9 @@ function buildErrorHTML() {
 }
 
 function escHtml(str) {
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
 }
