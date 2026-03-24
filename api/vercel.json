@@ -4,10 +4,3 @@
     { "source": "/watch/(.*)", "destination": "/api/watch" }
   ]
 }
-```
-
-**Commit changes** করুন → Vercel automatically redeploy করবে।
-
-তারপর এই URL test করুন:
-```
-https://flexstream-og.vercel.app/watch?v=CLFtcMZLLMRQPAkgWxMq
