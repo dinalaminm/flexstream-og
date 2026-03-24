@@ -1,0 +1,8 @@
+{
+  "name": "flexstream-og",
+  "version": "1.0.0",
+  "description": "FlexStream OG meta server for Facebook/WhatsApp thumbnail",
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}
