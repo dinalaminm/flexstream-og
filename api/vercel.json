@@ -1,6 +1,14 @@
 {
-  "rewrites": [
-    { "source": "/watch", "destination": "/api/watch" },
-    { "source": "/watch/(.*)", "destination": "/api/watch" }
+  "functions": {
+    "api/watch.js": {
+      "memory": 128,
+      "maxDuration": 10
+    }
+  },
+  "routes": [
+    {
+      "src": "/watch",
+      "dest": "/api/watch"
+    }
   ]
 }
